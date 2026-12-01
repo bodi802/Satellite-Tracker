@@ -13,6 +13,7 @@ from config import (
 )
 
 
+# Unwrap NASA's nested response values
 def unwrap(value):
 
     while (
@@ -25,6 +26,7 @@ def unwrap(value):
     return value
 
 
+# Convert response values into consistent lists
 def as_list(value):
 
     value = unwrap(value)
@@ -38,6 +40,7 @@ def as_list(value):
     return [unwrap(value)]
 
 
+# Search the NASA catalog for satellite entries
 def find_satellites(obj):
 
     obj = unwrap(obj)
@@ -60,6 +63,7 @@ def find_satellites(obj):
     return found
 
 
+# Convert coordinate values into numbers
 def numeric_values(value):
 
     value = unwrap(value)
@@ -80,6 +84,7 @@ def numeric_values(value):
     return values
 
 
+# Extract timestamps and coordinates from NASA's response
 def parse_nasa_response(response):
 
     result = unwrap(response.json())
@@ -106,7 +111,7 @@ def parse_nasa_response(response):
 
         sat_data = unwrap(sat_item)
 
-        # GET TIMESTAMPS
+        # Extract satellite timestamps
         raw_times = as_list(
             sat_data.get("Time", [])
         )
@@ -117,7 +122,7 @@ def parse_nasa_response(response):
             errors="coerce"
         )
 
-        # GET COORDINATES
+        # Extract coordinates from GSE and GEO systems
         coordinates = as_list(
             sat_data.get("Coordinates", [])
         )
@@ -142,7 +147,7 @@ def parse_nasa_response(response):
                     "Z": numeric_values(coord.get("Z", []))
                 }
 
-        # BOTH SYSTEMS ARE REQUIRED
+        # Skip entries missing either coordinate system
         if "GSE" not in coordinate_data:
             continue
 
@@ -152,6 +157,7 @@ def parse_nasa_response(response):
         gse = coordinate_data["GSE"]
         geo = coordinate_data["GEO"]
 
+        # Match the lengths of all coordinate arrays
         lengths = [
             len(times),
             len(gse["X"]),
@@ -167,7 +173,7 @@ def parse_nasa_response(response):
         if n == 0:
             continue
 
-        # CREATE DATAFRAME
+        # Store timestamps and coordinates in a DataFrame
         df = pd.DataFrame({
             "Time": times[:n],
 
@@ -185,6 +191,7 @@ def parse_nasa_response(response):
         if not df.empty:
             frames.append(df)
 
+    # Combine all parsed satellite data
     if frames:
 
         return pd.concat(
@@ -195,8 +202,10 @@ def parse_nasa_response(response):
     return pd.DataFrame()
 
 
+# Retrieve satellite position data from NASA SSCWeb
 def fetch_satellite_data(user_data):
 
+    # Convert observation times to UTC
     start = pd.Timestamp(
         user_data["start_time"]
     ).tz_convert("UTC")
@@ -214,7 +223,7 @@ def fetch_satellite_data(user_data):
     print("Start:", start)
     print("End:", end)
 
-    # RETRIEVE NASA OBSERVATORY CATALOG
+    # Retrieve the list of satellites available through NASA
     try:
 
         response = requests.get(
@@ -244,7 +253,7 @@ def fetch_satellite_data(user_data):
 
         return satellite_tables
 
-    # FETCH EACH SATELLITE
+    # Request data for each selected satellite
     for satellite_name, sat_id in SATELLITES.items():
 
         print("\n--------------------------------")
@@ -262,6 +271,7 @@ def fetch_satellite_data(user_data):
         frames = []
         successful_chunks = 0
 
+        # Divide the observation period into smaller requests
         while current <= end:
 
             chunk_end = min(
@@ -284,6 +294,7 @@ def fetch_satellite_data(user_data):
                 end_string
             )
 
+            # Build the NASA SSCWeb request URL
             endpoint = (
                 f"{URL}/{sat_id}/"
                 f"{start_string},{end_string}/"
@@ -303,6 +314,7 @@ def fetch_satellite_data(user_data):
 
                 response.raise_for_status()
 
+                # Parse the returned satellite coordinates
                 df = parse_nasa_response(response)
 
                 if not df.empty:
@@ -330,7 +342,7 @@ def fetch_satellite_data(user_data):
 
             current = chunk_end
 
-        # COMBINE ALL CHUNKS
+        # Combine and organize all retrieved data
         if frames:
 
             combined = pd.concat(
@@ -366,6 +378,7 @@ def fetch_satellite_data(user_data):
                 "- No usable data returned."
             )
 
+    # Display the final data retrieval results
     print("\n================================")
     print("NASA DATA RETRIEVAL COMPLETE")
     print("================================")
