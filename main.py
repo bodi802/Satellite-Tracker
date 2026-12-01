@@ -9,33 +9,25 @@ from config import SATELLITES
 
 def main():
 
-    # GET USER INPUTS
+    # Get the user's location, timezone, and observation period
     user_data = get_user_inputs()
 
-    # FETCH NASA DATA
-    satellite_tables = fetch_satellite_data(
-        user_data
-    )
+    # Retrieve satellite position data from NASA SSCWeb
+    satellite_tables = fetch_satellite_data(user_data)
 
-    # ANALYZE SATELLITE PASSES
-    analyze_satellites(
-        satellite_tables,
-        user_data
-    )
+    # Check whether any satellites pass over the user's location
+    analyze_satellites(satellite_tables, user_data)
 
-    # DISPLAY 3D VISUALIZATION
+    # Display a 3D plot of the satellite trajectories
     if satellite_tables:
 
-        visualize_satellites(
-            satellite_tables,
-            user_data
-        )
+        visualize_satellites(satellite_tables, user_data)
 
     else:
 
         print("\nNo satellite data available to visualize.")
 
-    # FINAL PROJECT SUMMARY
+    # Print a summary of the satellite tracking results
     print("\n" + "=" * 45)
     print("MCEN 1030 - NASA SATELLITE TRACKER")
     print("=" * 45)
@@ -61,5 +53,7 @@ def main():
     )
 
 
+# Run the main program when this file is executed
 if __name__ == "__main__":
     main()
+
